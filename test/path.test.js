@@ -98,10 +98,15 @@ test('configuration paths retain their declaring directory through overrides', a
 	try {
 		await mkdir(join(directory, 'node_modules'))
 		await writeFile(join(directory, 'package.json'), '{"dependencies":{}}')
-		for (const value of ['./storage', '../data', '/tmp/absolute-data']) {
+		for (const [value, expected] of [
+			['./storage', join(directory, 'storage')],
+			['../data', resolve(directory, '../data')],
+			['/app-data', join(appDir, 'app-data')],
+			['//tmp/absolute-data', '/tmp/absolute-data']
+		]) {
 			await writeFile(join(directory, 'config.yaml'), `dataPath: ${value}\n`)
 			await scanConfigFiles(directory)
-			assert.equal(configPath('dataPath', '../data'), resolve(directory, value))
+			assert.equal(configPath('dataPath', '../data'), expected)
 		}
 		await writeFile(join(directory, 'local.yaml'), 'dataPath: ./local-storage\n')
 		await scanConfigFiles(directory)
@@ -112,4 +117,26 @@ test('configuration paths retain their declaring directory through overrides', a
 		assert.equal(configPath('dataPath', '../data'), resolve(appDir, 'programmatic'))
 	}
 	finally { delete config.dataPath; await rm(directory, { force: true, recursive: true }) }
+})
+
+test('resolves YAML data source engines as filesystem paths or package names', async () => {
+	const directory = await mkdtemp(join(tmpdir(), 'config-engine-'))
+	try {
+		await mkdir(join(directory, 'node_modules'))
+		await writeFile(join(directory, 'package.json'), '{"dependencies":{}}')
+		for (const [engine, expected] of [
+			['./engine', join(directory, 'engine')],
+			['/app/engine', join(appDir, 'app/engine')],
+			['//tmp/engine', '/tmp/engine'],
+			['@itrocks/mysql', '@itrocks/mysql']
+		]) {
+			await writeFile(join(directory, 'config.yaml'), `dataSource:\n  engine: ${JSON.stringify(engine)}\n`)
+			await scanConfigFiles(directory)
+			assert.equal(config.dataSource.engine, expected)
+		}
+	}
+	finally {
+		delete config.dataSource
+		await rm(directory, { force: true, recursive: true })
+	}
 })

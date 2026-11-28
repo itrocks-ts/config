@@ -119,6 +119,8 @@ rules:
 - **Relative paths**: any string starting with `./` is resolved against the
   directory of the configuration file, so you can write paths relative to the
   module that declares them.
+- **Rooted file paths**: a single leading slash starts at the application root.
+  Two leading slashes start at the filesystem root where a setting accepts file paths.
 - **Package entry points**: in `routes`, `compose` and `container.data`, `.` selects the entry point of the package
   declaring the configuration, using Node.js `require` resolution. `'@'` is an alias for `.`.
   Use `':ExportName'` to select a named export from that entry point.
@@ -131,10 +133,10 @@ configuration tree without stepping on each other.
 
 ### `configPath(name: string, fallback: string): string`
 
-Resolves a top-level path setting as an absolute filesystem path. A value loaded from YAML is resolved against
-that file's directory, including `./` and `../` paths; absolute paths remain absolute.
+Resolves a top-level path setting as an absolute filesystem path. In YAML, `./` and `../` are relative to the
+declaring file, `/` starts at the application root, and `//` starts at the filesystem root.
 `local.yaml` overrides retain their own declaring directory.
-An absent setting uses `fallback` relative to `appDir`. Programmatically assigned paths also use `appDir`.
+Fallback and programmatically assigned paths use Node.js path resolution with `appDir` as the base.
 Non-string settings throw `TypeError`.
 This helper does not change the existing representation of values in `config`.
 

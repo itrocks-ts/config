@@ -1,12 +1,13 @@
-import { appDir }        from '@itrocks/app-dir'
-import { dependencies } from '@itrocks/dependency'
-import { readFile }      from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { dirname }       from 'node:path'
-import { join }          from 'node:path'
-import { relative }      from 'node:path'
-import { resolve }       from 'node:path'
-import { parse }         from 'yaml'
+import { appDir }          from '@itrocks/app-dir'
+import { resolveFilePath } from '@itrocks/app-dir'
+import { dependencies }   from '@itrocks/dependency'
+import { readFile }        from 'node:fs/promises'
+import { createRequire }   from 'node:module'
+import { dirname }         from 'node:path'
+import { join }            from 'node:path'
+import { relative }        from 'node:path'
+import { resolve }         from 'node:path'
+import { parse }           from 'yaml'
 
 export type Config = Record<string, any>
 
@@ -47,6 +48,12 @@ async function loadFile(file: string, relativePathSlice = 0)
 function loadYaml(buffer: string, path: string, sourceDirectory: string)
 {
 	const values = parse(buffer)
+	const filePath = (value: string) => {
+		const baseDir = value.startsWith('/')
+			? appDir
+			: resolve(sourceDirectory)
+		return resolveFilePath(baseDir, value)
+	}
 	let entryPath: string | undefined
 	const moduleReference = (value: unknown) => {
 		if (typeof value !== 'string') return value
@@ -75,11 +82,15 @@ function loadYaml(buffer: string, path: string, sourceDirectory: string)
 	if (values.container?.data) {
 		values.container = { ...values.container, data: moduleMap(values.container.data) }
 	}
+	const engine = values.dataSource?.engine
+	if ((typeof engine === 'string') && (engine.startsWith('/') || engine.startsWith('./'))) {
+		values.dataSource = { ...values.dataSource, engine: filePath(engine) }
+	}
 
 	mergeConfig(config, values, path)
 	for (const [key, value] of Object.entries(values)) {
 		if (typeof value === 'string') {
-			pathSources.set(key, { path: resolve(sourceDirectory, value), value: config[key] })
+			pathSources.set(key, { path: filePath(value), value: config[key] })
 		}
 		else pathSources.delete(key)
 	}
