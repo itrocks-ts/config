@@ -120,7 +120,8 @@ rules:
   directory of the configuration file, so you can write paths relative to the
   module that declares them.
 - **Package entry points**: in `routes`, `compose` and `container.data`, `.` selects the entry point of the package
-  declaring the configuration, using Node.js `require` resolution. Use `.:ExportName` to select a named export.
+  declaring the configuration, using Node.js `require` resolution. `'@'` is an alias for `.`.
+  Use `':ExportName'` to select a named export from that entry point.
 - **Menu precedence**: for the special key `menu`, entries coming from
   dependencies are inserted *before* existing ones, so modules can prepend
   their own menu items.

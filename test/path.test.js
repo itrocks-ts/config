@@ -19,7 +19,7 @@ test('resolves dot to the declaring package entry in module settings', async () 
 		await writeFile(join(directory, 'config.yaml'), [
 			'dataPath: .',
 			'routes:',
-			'  /legacy: .',
+			"  /legacy: '@'",
 			''
 		].join('\n'))
 		await writeFile(join(packageDir, 'package.json'), JSON.stringify({
@@ -31,13 +31,13 @@ test('resolves dot to the declaring package entry in module settings', async () 
 		await writeFile(join(packageDir, 'entry.cjs'), 'throw new Error("Entry loaded during configuration")')
 		await writeFile(join(packageDir, 'config.yaml'), [
 			'compose:',
-			"  '.:Base': ['.:Replacement', './another']",
+			"  ':Base': ['.:Replacement', './another']",
 			'container:',
 			'  data:',
-			"    example: '.:Example'",
+			"    example: ':Example'",
 			'routes:',
 			'  /exported: .',
-			"  /named: '.:Action'",
+			"  /named: ':Action'",
 			''
 		].join('\n'))
 

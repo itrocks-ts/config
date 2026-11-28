@@ -45,9 +45,13 @@ function loadYaml(buffer: string, path: string, sourceDirectory: string)
 	const values = parse(buffer)
 	let entryPath: string | undefined
 	const moduleReference = (value: unknown) => {
-		if ((typeof value !== 'string') || ((value !== '.') && !value.startsWith('.:'))) return value
+		if (typeof value !== 'string') return value
+		if ((value !== '.') && (value !== '@') && !value.startsWith(':') && !value.startsWith('.:')) return value
 		entryPath ??= moduleEntry(sourceDirectory)
-		return entryPath + value.slice(1)
+		const suffix = value.startsWith(':')
+			? value
+			: value.slice(1)
+		return entryPath + suffix
 	}
 
 	if (values.compose && (typeof values.compose === 'object') && !Array.isArray(values.compose)) {
