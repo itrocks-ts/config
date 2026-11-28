@@ -41,6 +41,11 @@ async function loadFile(file: string, relativePathSlice = 0)
 function loadYaml(buffer: string, path: string, sourceDirectory: string)
 {
 	const values = parse(buffer)
+	if (values.compose && (typeof values.compose === 'object') && !Array.isArray(values.compose)) {
+		values.compose = Object.fromEntries(Object.entries(values.compose).map(([key, value]) => [
+			pathValue(key, path), value
+		]))
+	}
 	mergeConfig(config, values, path)
 	for (const [key, value] of Object.entries(values)) {
 		if (typeof value === 'string') {
@@ -73,29 +78,26 @@ function mergeConfig(config: Config, merge: Config, path: string, prepend = fals
 			delete config[key]
 			return
 		}
-		const pathValue = (value: string) => ((typeof value === 'string') && value.startsWith('./'))
-			? (path + value.slice(1))
-			: value
 		if (!(key in config)) {
-			config[key] = pathValue(value)
+			config[key] = pathValue(value, path)
 			return
 		}
 		if (Array.isArray(value)) {
 			if (!Array.isArray(config[key])) {
 				config[key] = [config[key]]
 			}
-			config[key].push(...value.map(pathValue))
+			config[key].push(...value.map(item => pathValue(item, path)))
 			return
 		}
 		if (Array.isArray(config[key])) {
-			config[key].push(pathValue(value))
+			config[key].push(pathValue(value, path))
 			return
 		}
 		if (typeof config[key] === 'object') {
 			mergeConfig(config[key], value, path, depth ? false : (key === 'menu'), depth + 1)
 			return
 		}
-		config[key] = pathValue(value)
+		config[key] = pathValue(value, path)
 	})
 	if (entries) {
 		for (const [key, value] of entries) {
@@ -104,6 +106,20 @@ function mergeConfig(config: Config, merge: Config, path: string, prepend = fals
 				: value
 		}
 	}
+}
+
+function pathValue(value: unknown, path: string): unknown
+{
+	if ((typeof value === 'string') && value.startsWith('./')) {
+		return path + value.slice(1)
+	}
+	if (Array.isArray(value)) {
+		return value.map(item => pathValue(item, path))
+	}
+	if (value && (typeof value === 'object')) {
+		return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, pathValue(item, path)]))
+	}
+	return value
 }
 
 async function scanModules(path: string, relativePathSlice = 0)
