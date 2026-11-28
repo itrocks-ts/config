@@ -6,6 +6,60 @@ const { test } = require('node:test')
 const { appDir } = require('@itrocks/app-dir')
 const { config, configPath, scanConfigFiles } = require('../cjs/config.js')
 
+test('resolves dot to the declaring package entry in module settings', async () => {
+	const directory = await mkdtemp(join(tmpdir(), 'config-entry-'))
+	const packageDir = join(directory, 'node_modules', 'fixture-entry')
+	try {
+		await mkdir(packageDir, { recursive: true })
+		await writeFile(join(directory, 'package.json'), JSON.stringify({
+			dependencies: { 'fixture-entry': '1.0.0' },
+			main:         'legacy.js'
+		}))
+		await writeFile(join(directory, 'legacy.js'), 'throw new Error("Entry loaded during configuration")')
+		await writeFile(join(directory, 'config.yaml'), [
+			'dataPath: .',
+			'routes:',
+			'  /legacy: .',
+			''
+		].join('\n'))
+		await writeFile(join(packageDir, 'package.json'), JSON.stringify({
+			exports: { '.': { require: './entry.cjs', default: './entry.mjs' } },
+			main:    './unused.js',
+			name:    'fixture-entry',
+			version: '1.0.0'
+		}))
+		await writeFile(join(packageDir, 'entry.cjs'), 'throw new Error("Entry loaded during configuration")')
+		await writeFile(join(packageDir, 'config.yaml'), [
+			'compose:',
+			"  '.:Base': ['.:Replacement', './another']",
+			'container:',
+			'  data:',
+			"    example: '.:Example'",
+			'routes:',
+			'  /exported: .',
+			"  /named: '.:Action'",
+			''
+		].join('\n'))
+
+		await scanConfigFiles(directory)
+		const entry = join(packageDir, 'entry.cjs')
+		assert.equal(config.routes['/exported'], entry)
+		assert.equal(config.routes['/legacy'], join(directory, 'legacy.js'))
+		assert.equal(config.routes['/named'], entry + ':Action')
+		assert.deepEqual(config.compose[entry + ':Base'], [entry + ':Replacement', join(packageDir, 'another')])
+		assert.equal(config.container.data.example, entry + ':Example')
+		assert.equal(config.dataPath, '.')
+		assert.equal(configPath('dataPath', './data'), directory)
+	}
+	finally {
+		delete config.compose
+		delete config.container
+		delete config.dataPath
+		delete config.routes
+		await rm(directory, { force: true, recursive: true })
+	}
+})
+
 test('normalises relative module paths in the first configuration layer and in overrides', async () => {
 	const directory = await mkdtemp(join(tmpdir(), 'config-modules-'))
 	try {

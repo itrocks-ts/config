@@ -1,10 +1,12 @@
-import { appDir }       from '@itrocks/app-dir'
+import { appDir }        from '@itrocks/app-dir'
 import { dependencies } from '@itrocks/dependency'
-import { readFile }     from 'node:fs/promises'
-import { dirname }      from 'node:path'
-import { join }         from 'node:path'
-import { resolve }      from 'node:path'
-import { parse }        from 'yaml'
+import { readFile }      from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname }       from 'node:path'
+import { join }          from 'node:path'
+import { relative }      from 'node:path'
+import { resolve }       from 'node:path'
+import { parse }         from 'yaml'
 
 export type Config = Record<string, any>
 
@@ -41,11 +43,31 @@ async function loadFile(file: string, relativePathSlice = 0)
 function loadYaml(buffer: string, path: string, sourceDirectory: string)
 {
 	const values = parse(buffer)
+	let entryPath: string | undefined
+	const moduleReference = (value: unknown) => {
+		if ((typeof value !== 'string') || ((value !== '.') && !value.startsWith('.:'))) return value
+		entryPath ??= moduleEntry(sourceDirectory)
+		return entryPath + value.slice(1)
+	}
+
 	if (values.compose && (typeof values.compose === 'object') && !Array.isArray(values.compose)) {
 		values.compose = Object.fromEntries(Object.entries(values.compose).map(([key, value]) => [
-			pathValue(key, path), value
+			pathValue(moduleReference(key), path),
+			Array.isArray(value)
+				? value.map(moduleReference)
+				: moduleReference(value)
 		]))
 	}
+	const moduleMap = (settings: Config) => Object.fromEntries(
+		Object.entries(settings).map(([key, value]) => [key, moduleReference(value)])
+	)
+	if (values.routes) {
+		values.routes = moduleMap(values.routes)
+	}
+	if (values.container?.data) {
+		values.container = { ...values.container, data: moduleMap(values.container.data) }
+	}
+
 	mergeConfig(config, values, path)
 	for (const [key, value] of Object.entries(values)) {
 		if (typeof value === 'string') {
@@ -106,6 +128,16 @@ function mergeConfig(config: Config, merge: Config, path: string, prepend = fals
 				: value
 		}
 	}
+}
+
+function moduleEntry(directory: string): string
+{
+	const localRequire      = createRequire(resolve(directory, 'package.json'))
+	const { exports, name } = localRequire('./package.json')
+	const entry             = (name && (exports != null))
+		? localRequire.resolve(name)
+		: localRequire.resolve('.')
+	return './' + relative(directory, entry)
 }
 
 function pathValue(value: unknown, path: string): unknown

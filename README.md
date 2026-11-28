@@ -119,6 +119,8 @@ rules:
 - **Relative paths**: any string starting with `./` is resolved against the
   directory of the configuration file, so you can write paths relative to the
   module that declares them.
+- **Package entry points**: in `routes`, `compose` and `container.data`, `.` selects the entry point of the package
+  declaring the configuration, using Node.js `require` resolution. Use `.:ExportName` to select a named export.
 - **Menu precedence**: for the special key `menu`, entries coming from
   dependencies are inserted *before* existing ones, so modules can prepend
   their own menu items.
