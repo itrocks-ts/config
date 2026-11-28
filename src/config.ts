@@ -17,9 +17,13 @@ const pathSources = new Map<string, { path: string; value: unknown }>()
 export function configPath(name: string, fallback: string): string
 {
 	const value = config[name] ?? fallback
-	if (typeof value !== 'string') throw new TypeError(`Configuration ${name} must be a path`)
+	if (typeof value !== 'string') {
+		throw new TypeError(`Configuration ${name} must be a path`)
+	}
 	const source = pathSources.get(name)
-	return config[name] !== undefined && source?.value === value ? source.path : resolve(appDir, value)
+	return ((config[name] !== undefined) && (source?.value === value))
+		? source.path
+		: resolve(appDir, value)
 }
 
 async function loadDir(path: string, relativePathSlice = 0)
