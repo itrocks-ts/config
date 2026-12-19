@@ -156,13 +156,13 @@ function moduleEntry(directory: string): string
 	const entry             = (name && (exports != null))
 		? localRequire.resolve(name)
 		: localRequire.resolve('.')
-	return './' + relative(directory, entry)
+	return './' + relative(directory, entry).replaceAll('\\', '/')
 }
 
 function pathValue(value: unknown, path: string): unknown
 {
 	if ((typeof value === 'string') && value.startsWith('./')) {
-		return path + value.slice(1)
+		return (path + value.slice(1)).replaceAll('\\', '/')
 	}
 	if (Array.isArray(value)) {
 		return value.map(item => pathValue(item, path))
