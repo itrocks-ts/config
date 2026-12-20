@@ -223,7 +223,9 @@ For the root directory and for each dependency discovered via
 - `<module>/local.yaml`
 
 Each file is parsed as YAML and merged into the global `config` using the
-rules described above.
+rules described above. Discovery tolerates cycles in installed dependencies, including third-party packages
+without configuration. Dependencies outside a cycle are loaded first; a cycle has no strict internal order.
+Application configuration is loaded last.
 
 #### Usage notes
 

@@ -175,7 +175,7 @@ function pathValue(value: unknown, path: string): unknown
 
 async function scanModules(path: string, relativePathSlice = 0)
 {
-	for (const module of await dependencies(path)) {
+	for (const module of await dependencies(path, { allowCycles: true })) {
 		await loadDir(join(path, 'node_modules', module), relativePathSlice)
 	}
 }
